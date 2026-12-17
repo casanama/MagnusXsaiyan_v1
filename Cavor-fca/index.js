@@ -21,7 +21,7 @@
  */
 "use strict";
 
-const loginFCA = require("@dongdev/fca-unofficial");
+const { login: loginFCA } = require("fca-nx");
 const axios    = require("axios");
 const media    = require("./lib/media");
 
@@ -157,9 +157,9 @@ async function simulateTyping(api, threadID, ms) {
   const delay = ms ?? 1500;
   try {
     if (typeof api?.sendTypingIndicator === "function") {
-      const stop = api.sendTypingIndicator(threadID, () => {});
+      await Promise.resolve(api.sendTypingIndicator(threadID, true));
       await new Promise(r => setTimeout(r, delay));
-      if (typeof stop === "function") stop();
+      await Promise.resolve(api.sendTypingIndicator(threadID, false));
     } else {
       await new Promise(r => setTimeout(r, delay));
     }
@@ -217,15 +217,17 @@ function login(cookieInput, opts, callback) {
 
   const loginOpts = {
     appState, forceLogin: false, logLevel: "silent",
-    listenEvents: true, selfListen: false, autoReconnect: false,
+    listenEvents: true, selfListen: false, autoReconnect: true,
     autoMarkDelivery: false, autoMarkRead: false, userAgent: UA,
     ...(opts.fca || {}),
   };
 
-  loginFCA(loginOpts, (err, api) => {
+  loginFCA({ appState }, loginOpts, (err, api) => {
     if (err) return callback(err, null);
 
-    api.setOptions({ listenEvents: true, selfListen: false, autoReconnect: false, userAgent: UA });
+    if (typeof api.setOptions === "function") {
+      api.setOptions({ listenEvents: true, selfListen: false, autoReconnect: true, userAgent: UA });
+    }
     api.getUID = () => api.getCurrentUserID();
 
     // Human send
